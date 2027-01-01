@@ -7,7 +7,8 @@
   "scripts": {
     "icons": "node tools/optimize-icons.mjs",
     "build:sw": "node tools/build-sw.mjs",
-    "check": "node scripts/check-standard.mjs && node tools/build-sw.mjs --check"
+    "check": "node scripts/check-standard.mjs && node tools/build-sw.mjs --check && npm test",
+    "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "sharp": "^0.35.5"

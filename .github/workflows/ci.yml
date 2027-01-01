@@ -19,8 +19,8 @@ jobs:
       #    このワークフローは build-sw --check だけを走らせていて、
       #    npm run check のもう半分（正本ゲート scripts/check-standard.mjs の
       #    共通検査 38 件）は一度も動いていなかった。
-      #    check = node scripts/check-standard.mjs && node tools/build-sw.mjs --check
-      - name: 品質ゲート（正本の共通検査 ＋ SW の版が中身と一致しているか）
+      #    check = node scripts/check-standard.mjs && node tools/build-sw.mjs --check && npm test
+      - name: 品質ゲート（正本の共通検査 ＋ SW の版が中身と一致しているか ＋ 圏外で起動するか）
         run: npm run check
 
   # 正本（GIGAyama.github.io/standards/）との一致。コピーだけ直すと他リポジトリに修正が届かないため。

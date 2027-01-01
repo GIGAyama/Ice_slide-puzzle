@@ -78,6 +78,7 @@
 ```bash
 npm ci          # アイコンを作り直すための sharp が入ります
 npm run icons   # 元絵を差し替えたときだけ
+npm run check   # 品質ゲートと、圏外で起動するかのテスト（tests/）
 ```
 
 > ⚠️ **リリースするときは `sw.js` の `CACHE_VERSION` を必ず1つ上げてください。**

@@ -14,7 +14,7 @@
  */
 const CACHE_PREFIX = 'nankyoku-';
 // CACHE_VERSION は手で上げない。node tools/build-sw.mjs が先読み対象の中身から自動で決める
-const CACHE_VERSION = 'va083c0b6'; /* __APP_VERSION__ */
+const CACHE_VERSION = 'vd5c0498f'; /* __APP_VERSION__ */
 const PRECACHE = `${CACHE_PREFIX}precache-${CACHE_VERSION}`;
 const RUNTIME = `${CACHE_PREFIX}runtime-${CACHE_VERSION}`;
 
@@ -25,12 +25,18 @@ const PRECACHE_URLS = [
   './fonts.css',
   './',
   './index.html',
+  // index.html が起動のときに読むもの。抜けていたあいだは、1回開いただけの端末と、
+  // 新しい版に入れかわった直後の端末で、圏外だと「準備中...」から進まなかった。
+  './app.js',
+  './install-hook.js',
   // 利用規約・プライバシーの行き先を出す部品。並べておかないと、圏外で開いた
-  // ときだけリンクが 1 本も出ない（行き先そのものは開けなくても、どこにあるかは
-  // 見えているほうがいい）。
+  // ときだけリンクが 1 本も出ない。行き先の privacy.html と terms.html も
+  // 先読みしてあるので、圏外でも読める。
   './web/giga-app-links.js',
   './manifest.webmanifest',
   './offline.html',
+  './privacy.html',
+  './terms.html',
   './favicon.png',
   './vendor/sweetalert2.all.min.js',
   './icons/icon-192.png',
@@ -39,6 +45,18 @@ const PRECACHE_URLS = [
   './icons/maskable-512.png',
   './icons/apple-touch-icon.png'
 ];
+
+// 開いたページの控えを、何の名前で入れるか。PRECACHE_URLS に無いページは null（控えない）。
+// ⚠️ どのページも './index.html' の名前で入れないこと。以前はそうしていた。
+//    利用規約などを1回見る、404 や 503 が1回返る、それだけでゲーム本体の控えが
+//    そのページに入れかわり、次に圏外で開くとゲームが出なかった。
+//    tests/offline-start.test.mjs が見張っている。
+const HOME_PATH = new URL('./', self.location.href).pathname;
+function pageKeyOf(url) {
+  if (!url.pathname.startsWith(HOME_PATH)) return null;
+  const key = './' + (url.pathname.slice(HOME_PATH.length) || 'index.html');
+  return PRECACHE_URLS.includes(key) ? key : null;
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
@@ -73,25 +91,29 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
-  // ページ遷移: ネットワーク優先、失敗時はキャッシュ済みシェルへ
+  const url = new URL(request.url);
+
+  // ページ遷移: ネットワーク優先、失敗時はそのページの控え → ゲーム本体の控えへ
   if (request.mode === 'navigate') {
+    const pageKey = pageKeyOf(url);
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(PRECACHE).then((cache) => cache.put('./index.html', copy));
+          if (pageKey && response.ok) {
+            const copy = response.clone();
+            caches.open(PRECACHE).then((cache) => cache.put(pageKey, copy));
+          }
           return response;
         })
         // キャッシュにも無ければ offline.html を返す。ここで何も返さないと
         // 児童には「アプリが壊れた」ようにしか見えない。
-        .catch(async () => (await caches.match('./index.html'))
+        .catch(async () => (pageKey && (await caches.match(pageKey)))
+          || (await caches.match('./index.html'))
           || (await caches.match('./offline.html'))
           || Response.error())
     );
     return;
   }
-
-  const url = new URL(request.url);
 
   // 同一オリジンの静的ファイル: キャッシュ優先
   if (url.origin === self.location.origin) {
